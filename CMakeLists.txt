@@ -22,7 +22,7 @@ endif()
 add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../sdlemu" sdlemu)
 
 set(GS "${ESP32GS_DIR}/components/apple2gs")
-file(GLOB CLEMENS_SOURCES "${GS}/clemens/*.c")
+file(GLOB CLEMENS_SOURCES CONFIGURE_DEPENDS "${GS}/clemens/*.c")
 add_executable(sdlgs
     src/main.c
     src/settings.c
