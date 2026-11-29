@@ -316,8 +316,8 @@ typedef enum { KIND_NONE, KIND_35, KIND_525, KIND_BLOCKS } kind_t;
  */
 static kind_t kind_of(const char *name)
 {
-    char path[160];
-    snprintf(path, sizeof(path), "%s/%s", disks_folder(), name);
+    char path[1400];
+    disks_path(path, sizeof(path), name);     /* (a name from the command line is a path) */
     if (has_ext(name, ".woz")) {
         FILE *f = fopen(path, "rb");
         uint8_t h[22] = { 0 };
