@@ -132,7 +132,7 @@ static void render_line(int y, uint16_t *dst)
     memcpy(dst, gs_line(y), GS_SCREEN_WIDTH * sizeof(uint16_t));
 }
 
-/* ---- Keyboard, mouse, touch ----
+/* ---- Keyboard, mouse, touch, gamepads ----
  *
  * By position, as Apple's ADB keyboard (US): Alt is Option, the Windows or
  * Command key Command (the open apple), F12 or Pause the Reset key
@@ -240,6 +240,31 @@ static void hid_key(uint8_t usage, bool pressed)
 static void hid_mouse(int dx, int dy, uint8_t buttons)
 {
     gs_mouse(dx, dy, buttons != 0);
+}
+
+/* Gamepads (the runtime's): the joystick on the game port, from the first
+ * pad's stick off centre (or the d-pad's ends); A the first button, B the
+ * second. No joystick there till a pad is plugged in; then one stays.
+ * Clemens's paddles take 3.3 ms at 1023, the firmware's PDL() counts to
+ * 255 in about 2.8 ms: the stick's ends just past those
+ */
+#define PADDLE_FULL     880
+
+static emu_pad_t s_gamepads[EMU_PADS];
+
+static void gamepad(int pad, const emu_pad_t *p)
+{
+    s_gamepads[pad] = *p;
+    int x = 0, y = 0;
+    uint8_t buttons = 0;
+    for (int i = EMU_PADS - 1; i >= 0; i--) {
+        if (s_gamepads[i].x || s_gamepads[i].y) {
+            x = s_gamepads[i].x;
+            y = s_gamepads[i].y;
+        }
+        buttons |= (s_gamepads[i].buttons & EMU_PAD_FIRE ? 1 : 0) | (s_gamepads[i].buttons & EMU_PAD_FIRE2 ? 2 : 0);
+    }
+    gs_joystick(true, (x + 32767) * PADDLE_FULL / 65534, (y + 32767) * PADDLE_FULL / 65534, buttons);
 }
 
 /* The touch screen as a touchpad (the runtime's): its moves in the
@@ -658,7 +683,8 @@ static void status_rows(emu_json_t *j, const gs_status_t *s)
     emu_json_row(j, "Interrupts", n ? text : "None enabled");
 
     snprintf(text, sizeof(text), "By position: Alt Option, Windows Command, F12 or Pause Reset, Insert Help, Num Lock "
-             "Clear, Ctrl-Windows-Esc the Control Panel; Caps Lock %s", s_caps ? "on" : "off");
+             "Clear, Ctrl-Windows-Esc the Control Panel; Caps Lock %s; gamepads the joystick",
+             s_caps ? "on" : "off");
     emu_json_row(j, "Keyboard", text);
     emu_json_row(j, "Disks", "3.5\" (slot 5), 5.25\" (slot 6), two hard disks up to 32 MB (slot 7); .po .2mg .hdv "
                  ".dsk .do .woz");
@@ -800,6 +826,7 @@ static const emu_machine_t machine = {
     .audio_pending = gs_audio_pending,
     .hid_key = hid_key,
     .hid_mouse = hid_mouse,
+    .gamepad = gamepad,
     .touchpad = touchpad,
     .choices = choices,
     .choice_count = CHOICE_COUNT,

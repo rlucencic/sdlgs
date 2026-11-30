@@ -10,7 +10,7 @@ project is the glue.
 
 | Path | What |
 |---|---|
-| `src/main.c` | The IIGS as an `emu_machine_t`: esp32gs's `main/main.c` through `../sdlemu/tools/port_glue.py` and `port_finish.py`, then: memory up to 8 MB as on the Tab5, a new size allocated at the restart (the boards restart into it), the ROM message, no speaker stats; the core's host-build switches (`gs_host_no_iwm_skip`, ...) defined off |
+| `src/main.c` | The IIGS as an `emu_machine_t`: esp32gs's `main/main.c` through `../sdlemu/tools/port_glue.py` and `port_finish.py`, then: memory up to 8 MB as on the Tab5, a new size allocated at the restart (the boards restart into it), the ROM message, no speaker stats; the core's host-build switches (`gs_host_no_iwm_skip`, ...) defined off; gamepads as the game port's joystick (`gs_joystick()`: the stick's -32767..32767 as 0-880 of Clemens's 0-1023, PDL() 0-255 with 128 the middle) |
 | `src/settings.c` | esp32gs's, over `emu/nvs.h` (section `gs`: `ram_kb`, `bram` the battery RAM as hex) |
 | `src/rom_store.c` | `~/sdlemu/apple2gs/roms/` through `emu_rom_read()`: gs_rom3.rom, chargen.rom |
 

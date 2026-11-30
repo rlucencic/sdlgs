@@ -150,6 +150,10 @@ Ctrl is Control, Alt is Option, the Windows or Command key is the open apple
 (Command); F12 or Pause is Reset (Control-F12: Control-Reset;
 Control-Command-F12 restarts).
 
+**Joystick**: a gamepad, on the game port: its left stick where it's pushed
+(the d-pad: the ends), A and B the two buttons; Start is Return, Back Space.
+Without one the game port has no joystick.
+
 ## How it works
 
 ```mermaid
