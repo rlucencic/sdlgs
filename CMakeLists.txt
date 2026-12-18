@@ -7,7 +7,7 @@
 # Clemens's machine, platform independent), the runtime sdlemu's
 # (../sdlemu), the 65C816 esp32emu's (../esp32emu): all four cloned side
 # by side.
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(sdlgs C)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -32,8 +32,9 @@ add_executable(sdlgs
 target_include_directories(sdlgs PRIVATE src "${GS}/include" "${GS}" "${GS}/clemens")
 sdlemu_add_cores(sdlgs w65816 diskspace)
 target_link_libraries(sdlgs PRIVATE sdlemu)
-target_compile_options(sdlgs PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-result)
+sdlemu_runtime_dlls(sdlgs)
+sdlemu_warnings(sdlgs -Wno-unused-result)
 # Clemens as it comes: its warnings are its own (as esp32gs's)
-set_source_files_properties(${CLEMENS_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
+set_source_files_properties(${CLEMENS_SOURCES} PROPERTIES COMPILE_OPTIONS "${SDLEMU_NO_WARNINGS}")
 
 install(TARGETS sdlgs)
