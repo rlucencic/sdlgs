@@ -16,6 +16,7 @@
 #include <unistd.h>
 #include "emu/log.h"
 #include "emu/emu.h"
+#include "emu/net.h"
 #include "gs.h"
 #include "rom_store.h"
 #include "settings.h"
@@ -73,6 +74,71 @@ static void storage(bool sd_card)
 
 /* ---- Starting ---- */
 
+/* ---- Z8530 SCC serial (Modem ch 1 -> TCP 2330) & MIDI (Printer ch 0 -> TCP 2334) ---- */
+static struct {
+    emu_socket_t listen, client;
+    uint16_t port;
+    bool opened;
+} s_scc_tcp[2] = {
+    { EMU_NO_SOCKET, EMU_NO_SOCKET, 2334, false },  /* SCC Channel A (Printer / MIDI) */
+    { EMU_NO_SOCKET, EMU_NO_SOCKET, 2330, false },  /* SCC Channel B (Modem / Serial) */
+};
+
+static void scc_tx(int channel, uint8_t byte)
+{
+    if (channel >= 0 && channel < 2 && s_scc_tcp[channel].client != EMU_NO_SOCKET) {
+        (void)emu_net_send(s_scc_tcp[channel].client, &byte, 1);
+    }
+}
+
+static void scc_poll(void)
+{
+    for (int ch = 0; ch < 2; ch++) {
+        if (!s_scc_tcp[ch].opened) {
+            s_scc_tcp[ch].opened = true;
+            emu_socket_t fd = emu_net_listen(false, s_scc_tcp[ch].port, 1);
+            if (fd != EMU_NO_SOCKET) {
+                emu_net_nonblocking(fd);
+                s_scc_tcp[ch].listen = fd;
+            }
+        }
+        if (s_scc_tcp[ch].listen != EMU_NO_SOCKET && s_scc_tcp[ch].client == EMU_NO_SOCKET) {
+            emu_socket_t c = emu_net_accept(s_scc_tcp[ch].listen);
+            if (c != EMU_NO_SOCKET) {
+                emu_net_nonblocking(c);
+                s_scc_tcp[ch].client = c;
+            }
+        }
+        if (s_scc_tcp[ch].client != EMU_NO_SOCKET) {
+            uint8_t buf[64];
+            int n = emu_net_recv(s_scc_tcp[ch].client, buf, sizeof(buf));
+            if (n == 0 || n == -1) {
+                emu_net_close(s_scc_tcp[ch].client);
+                s_scc_tcp[ch].client = EMU_NO_SOCKET;
+            } else {
+                for (int i = 0; i < n; i++) {
+                    gs_serial_receive(ch, buf[i]);
+                }
+            }
+        }
+    }
+}
+
+static void scc_close(void)
+{
+    for (int ch = 0; ch < 2; ch++) {
+        if (s_scc_tcp[ch].client != EMU_NO_SOCKET) {
+            emu_net_close(s_scc_tcp[ch].client);
+            s_scc_tcp[ch].client = EMU_NO_SOCKET;
+        }
+        if (s_scc_tcp[ch].listen != EMU_NO_SOCKET) {
+            emu_net_close(s_scc_tcp[ch].listen);
+            s_scc_tcp[ch].listen = EMU_NO_SOCKET;
+        }
+        s_scc_tcp[ch].opened = false;
+    }
+}
+
 static bool start(void)
 {
     if (!s_cfg.ram || !s_rom || !s_chargen || !s_cfg.mega2 || !s_cfg.frame) {
@@ -102,6 +168,7 @@ static bool start(void)
     s_cfg.rom_banks = settings.rom == 1 ? 2 : 4;
     s_cfg.chargen = s_chargen;
     s_cfg.bram = settings.have_bram ? settings.bram : NULL;
+    s_cfg.serial_tx = scc_tx;
     if (!gs_init(&s_cfg)) {
         emu_set_message("The IIGS could not be set up: see the log.");
         return false;
@@ -136,6 +203,7 @@ static void mouse_flush(void)
 static void run_frame(void)
 {
     mouse_flush();
+    scc_poll();
     gs_run_frame();
     uint32_t ejected = gs_disk_ejected();
     for (int d = 0; ejected; d++, ejected >>= 1) {
@@ -518,6 +586,7 @@ static void flush(void *arg)
 static void shutdown(void)
 {
     gs_disk_flush();
+    scc_close();
 }
 
 static void every_second(void)
