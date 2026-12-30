@@ -438,7 +438,7 @@ enum { DRIVE_35, DRIVE_525, DRIVE_HD1, DRIVE_HD2, DRIVE_35_2, DRIVE_525_2, DRIVE
 #define HD_32M          (32u * 1024 * 1024 - 512)   /* ProDOS's largest: 65535 blocks */
 #define HD_16M          (16u * 1024 * 1024)
 
-static const char *const extensions[] = { ".po", ".2mg", ".hdv", ".dsk", ".do", ".woz", NULL };
+static const char *const extensions[] = { ".po", ".2mg", ".hdv", ".dsk", ".do", ".nib", ".woz", NULL };
 static const char *const drive_names[] = { "3.5\" 1", "5.25\" 1", "Hard disk 1", "Hard disk 2", "3.5\" 2", "5.25\" 2" };
 static const disks_size_t sizes[] = {
     { DISK_800K, "800 KB 3.5\" disk" },
@@ -482,7 +482,7 @@ static kind_t kind_of(const char *name)
     if (bytes == DISK_800K || bytes == 2 * DISK_800K) {
         return KIND_35;
     }
-    if (bytes == DISK_140K) {
+    if (bytes == DISK_140K || (has_ext(name, ".nib") && st.st_size == 35 * 6656)) {
         return KIND_525;
     }
     return KIND_BLOCKS;
@@ -494,7 +494,8 @@ static bool accepts(int drive, const char *name)
     switch (drive) {
     case DRIVE_35: case DRIVE_35_2: return k == KIND_35;
     case DRIVE_525: case DRIVE_525_2: return k == KIND_525;
-    default: return !has_ext(name, ".woz") && !has_ext(name, ".dsk") && !has_ext(name, ".do") && k != KIND_NONE;
+    default: return !has_ext(name, ".woz") && !has_ext(name, ".nib") && !has_ext(name, ".dsk") &&
+                    !has_ext(name, ".do") && k != KIND_NONE;
     }
 }
 
@@ -557,7 +558,7 @@ static bool write_protected(int drive)
 static const disks_config_t disks = {
     .folder = "apple2gs",
     .extensions = extensions,
-    .description = "Images (.PO .2MG .HDV .DSK .WOZ)",
+    .description = "Images (.PO .2MG .HDV .DSK .NIB .WOZ)",
     .title = "Drives",
     .button = "Disks",
     .nvs_namespace = "gsdisks",
@@ -808,7 +809,7 @@ static void status_rows(emu_json_t *j, const gs_status_t *s)
              s_caps ? "on" : "off");
     emu_json_row(j, "Keyboard", text);
     emu_json_row(j, "Disks", "Two 3.5\" (slot 5), two 5.25\" (slot 6), two hard disks up to 32 MB (slot 7); .po .2mg "
-                 ".hdv .dsk .do .woz");
+                 ".hdv .dsk .do .nib .woz");
 }
 
 static void status(emu_json_t *j, int section)
