@@ -89,15 +89,17 @@ static bool start(void)
             return false;
         }
     }
-    if (!rom_store_load(ROM_GS3, s_rom) || !rom_store_load(ROM_CHARGEN, s_chargen)) {
+    rom_id_t rom_id = settings.rom == 1 ? ROM_GS1 : ROM_GS3;
+    if (!rom_store_load(rom_id, s_rom) || !rom_store_load(ROM_CHARGEN, s_chargen)) {
         static char message[1400];
-        snprintf(message, sizeof(message), "No ROMs: copy gs_rom3.rom and chargen.rom into %s.",
-                 emu_rom_dir());
+        snprintf(message, sizeof(message), "No ROMs: copy %s and chargen.rom into %s.",
+                 rom_store_name(rom_id), emu_rom_dir());
         emu_set_message(message);
         return false;
     }
     s_cfg.ram_kb = RAM_CHOICE ? settings.ram_kb : 1024;
     s_cfg.rom = s_rom;
+    s_cfg.rom_banks = settings.rom == 1 ? 2 : 4;
     s_cfg.chargen = s_chargen;
     s_cfg.bram = settings.have_bram ? settings.bram : NULL;
     if (!gs_init(&s_cfg)) {
@@ -338,10 +340,26 @@ static void ram_set(int i)
     }
 }
 
+static const char *const rom_names[] = { "ROM 03", "ROM 01", "" };
+
+static int rom_get(void)
+{
+    return settings.rom ? 1 : 0;
+}
+
+static void rom_set(int i)
+{
+    if (i >= 0 && i <= 1 && (uint8_t)i != settings.rom) {
+        settings.rom = (uint8_t)i;
+        settings_save();
+    }
+}
+
 static const emu_choice_t choices[] = {
     { "Memory", ram_names, ram_get, ram_set, false },
+    { "ROM", rom_names, rom_get, rom_set, false },
 };
-#define CHOICE_COUNT    1
+#define CHOICE_COUNT    2
 
 /* ---- Drives: 3.5", 5.25", two hard disks ---- */
 

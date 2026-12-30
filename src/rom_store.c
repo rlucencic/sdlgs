@@ -7,7 +7,7 @@ static const struct {
     const char *name;
     uint32_t size;
 } roms[ROM_COUNT] = {
-    { "gs_rom3.rom", 262144 }, { "chargen.rom", 4096 },
+    { "gs_rom3.rom", 262144 }, { "chargen.rom", 4096 }, { "gs_rom1.rom", 131072 },
 };
 
 const char *rom_store_name(rom_id_t id)

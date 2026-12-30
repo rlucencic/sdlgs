@@ -10,6 +10,7 @@
 typedef enum {
     ROM_GS3,                    /* gs_rom3.rom: ROM 3, 256 KB (341-0737 + 341-0749) */
     ROM_CHARGEN,                /* chargen.rom: the IIe enhanced video ROM, 4 KB (342-0265-A) */
+    ROM_GS1,                    /* gs_rom1.rom: ROM 1, 128 KB (optional) */
     ROM_COUNT
 } rom_id_t;
 

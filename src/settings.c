@@ -11,6 +11,7 @@ settings_t settings;
 void settings_load(void)
 {
     settings.ram_kb = 1024;
+    settings.rom = 0;
     settings.have_bram = false;
 
     nvs_handle_t h;
@@ -18,8 +19,12 @@ void settings_load(void)
         return;
     }
     uint16_t u16;
+    uint8_t u8;
     if (nvs_get_u16(h, "ram_kb", &u16) == ESP_OK && u16 >= 1024 && u16 <= 8192 && u16 % 1024 == 0) {
         settings.ram_kb = u16;
+    }
+    if (nvs_get_u8(h, "rom", &u8) == ESP_OK && u8 <= 1) {
+        settings.rom = u8;
     }
     size_t n = sizeof(settings.bram);
     settings.have_bram = nvs_get_blob(h, "bram", settings.bram, &n) == ESP_OK && n == sizeof(settings.bram);
@@ -34,6 +39,7 @@ void settings_save(void)
         return;
     }
     nvs_set_u16(h, "ram_kb", settings.ram_kb);
+    nvs_set_u8(h, "rom", settings.rom);
     nvs_commit(h);
     nvs_close(h);
 }
