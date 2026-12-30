@@ -107,7 +107,7 @@ static bool start(void)
         return false;
     }
     s_started = true;
-    EMU_LOGI(TAG, "Apple IIGS ROM 3, %u KB", (unsigned)s_cfg.ram_kb);
+    EMU_LOGI(TAG, "Apple IIGS ROM %d, %u KB", settings.rom == 1 ? 1 : 3, (unsigned)s_cfg.ram_kb);
     return true;
 }
 
@@ -361,9 +361,9 @@ static const emu_choice_t choices[] = {
 };
 #define CHOICE_COUNT    2
 
-/* ---- Drives: 3.5", 5.25", two hard disks ---- */
+/* ---- Drives: two 3.5", two 5.25", two hard disks ---- */
 
-enum { DRIVE_35, DRIVE_525, DRIVE_HD1, DRIVE_HD2, DRIVES };
+enum { DRIVE_35, DRIVE_525, DRIVE_HD1, DRIVE_HD2, DRIVE_35_2, DRIVE_525_2, DRIVES };
 
 #define DISK_800K       819200
 #define DISK_140K       143360
@@ -371,7 +371,7 @@ enum { DRIVE_35, DRIVE_525, DRIVE_HD1, DRIVE_HD2, DRIVES };
 #define HD_16M          (16u * 1024 * 1024)
 
 static const char *const extensions[] = { ".po", ".2mg", ".hdv", ".dsk", ".do", ".woz", NULL };
-static const char *const drive_names[] = { "3.5\"", "5.25\"", "Hard disk 1", "Hard disk 2" };
+static const char *const drive_names[] = { "3.5\" 1", "5.25\" 1", "Hard disk 1", "Hard disk 2", "3.5\" 2", "5.25\" 2" };
 static const disks_size_t sizes[] = {
     { DISK_800K, "800 KB 3.5\" disk" },
     { DISK_140K, "140 KB 5.25\" disk" },
@@ -424,8 +424,8 @@ static bool accepts(int drive, const char *name)
 {
     kind_t k = kind_of(name);
     switch (drive) {
-    case DRIVE_35: return k == KIND_35;
-    case DRIVE_525: return k == KIND_525;
+    case DRIVE_35: case DRIVE_35_2: return k == KIND_35;
+    case DRIVE_525: case DRIVE_525_2: return k == KIND_525;
     default: return !has_ext(name, ".woz") && !has_ext(name, ".dsk") && !has_ext(name, ".do") && k != KIND_NONE;
     }
 }
@@ -433,7 +433,7 @@ static bool accepts(int drive, const char *name)
 static uint32_t default_size(int drive)
 {
     switch (drive) {
-    case DRIVE_525: return DISK_140K;
+    case DRIVE_525: case DRIVE_525_2: return DISK_140K;
     case DRIVE_HD1: case DRIVE_HD2: return HD_32M;
     default: return DISK_800K;
     }
@@ -462,7 +462,7 @@ static bool insert(int drive, const char *path)
     if (!gs_disk_insert(drive, path)) {
         return false;
     }
-    if (drive >= DRIVE_HD1) {
+    if (drive == DRIVE_HD1 || drive == DRIVE_HD2) {
         restart_if_started();
     }
     return true;
@@ -471,7 +471,7 @@ static bool insert(int drive, const char *path)
 static void eject(int drive)
 {
     gs_disk_eject(drive);
-    if (drive >= DRIVE_HD1) {
+    if (drive == DRIVE_HD1 || drive == DRIVE_HD2) {
         restart_if_started();
     }
 }
@@ -594,8 +594,9 @@ static void status_rows(emu_json_t *j, const gs_status_t *s)
     emu_json_row(j, "System", text);
 
     /* Slot 7 set to "Your Card" in the Control Panel ($C02D bit 7): the hard disk card */
-    snprintf(text, sizeof(text), "ROM 3 (banks $FC-$FF) from %s; slot 7 %s ($C02D = $%02X)",
-             rom_store_from_sd(ROM_GS3) ? "the data folder" : "the flash",
+    snprintf(text, sizeof(text), "ROM %02d (banks %s) from %s; slot 7 %s ($C02D = $%02X)",
+             settings.rom == 1 ? 1 : 3, settings.rom == 1 ? "$FE-$FF" : "$FC-$FF",
+             rom_store_from_sd(settings.rom == 1 ? ROM_GS1 : ROM_GS3) ? "the data folder" : "the flash",
              (m.slots & 0x80) ? "the hard disk card" : "built in, the hard disk card off", m.slots);
     emu_json_row(j, "ROM", text);
 
@@ -737,8 +738,8 @@ static void status_rows(emu_json_t *j, const gs_status_t *s)
              "Clear, Ctrl-Windows-Esc the Control Panel; Caps Lock %s; gamepads the joystick",
              s_caps ? "on" : "off");
     emu_json_row(j, "Keyboard", text);
-    emu_json_row(j, "Disks", "3.5\" (slot 5), 5.25\" (slot 6), two hard disks up to 32 MB (slot 7); .po .2mg .hdv "
-                 ".dsk .do .woz");
+    emu_json_row(j, "Disks", "Two 3.5\" (slot 5), two 5.25\" (slot 6), two hard disks up to 32 MB (slot 7); .po .2mg "
+                 ".hdv .dsk .do .woz");
 }
 
 static void status(emu_json_t *j, int section)
@@ -753,7 +754,7 @@ static void status(emu_json_t *j, int section)
     for (int d = 0; d < DRIVES; d++) {
         const char *name = disks_name(d);
         const char *detail = NULL;
-        if (d < DRIVE_HD1 && name && s.track[d] >= 0) {
+        if (d != DRIVE_HD1 && d != DRIVE_HD2 && name && s.track[d] >= 0) {
             snprintf(text, sizeof(text), "track %d", s.track[d]);
             detail = text;
         }
