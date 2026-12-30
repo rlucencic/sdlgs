@@ -109,8 +109,31 @@ static bool start(void)
     return true;
 }
 
+static int s_mouse_dx, s_mouse_dy;
+static bool s_mouse_btn, s_mouse_btn_sent;
+
+static void mouse_flush(void)
+{
+    int dx = __atomic_exchange_n(&s_mouse_dx, 0, __ATOMIC_ACQ_REL);
+    int dy = __atomic_exchange_n(&s_mouse_dy, 0, __ATOMIC_ACQ_REL);
+    bool btn = __atomic_load_n(&s_mouse_btn, __ATOMIC_ACQUIRE);
+    int sx = dx > 63 ? 63 : dx < -63 ? -63 : dx;
+    int sy = dy > 63 ? 63 : dy < -63 ? -63 : dy;
+    if (dx != sx) {
+        __atomic_fetch_add(&s_mouse_dx, dx - sx, __ATOMIC_RELAXED);
+    }
+    if (dy != sy) {
+        __atomic_fetch_add(&s_mouse_dy, dy - sy, __ATOMIC_RELAXED);
+    }
+    if (sx || sy || btn != s_mouse_btn_sent) {
+        s_mouse_btn_sent = btn;
+        gs_mouse(sx, sy, btn);
+    }
+}
+
 static void run_frame(void)
 {
+    mouse_flush();
     gs_run_frame();
     uint32_t ejected = gs_disk_ejected();
     for (int d = 0; ejected; d++, ejected >>= 1) {
@@ -243,7 +266,13 @@ static void hid_key(uint8_t usage, bool pressed)
 
 static void hid_mouse(int dx, int dy, uint8_t buttons)
 {
-    gs_mouse(dx, dy, buttons != 0);
+    if (dx) {
+        __atomic_fetch_add(&s_mouse_dx, dx, __ATOMIC_RELAXED);
+    }
+    if (dy) {
+        __atomic_fetch_add(&s_mouse_dy, dy, __ATOMIC_RELAXED);
+    }
+    __atomic_store_n(&s_mouse_btn, buttons != 0, __ATOMIC_RELEASE);
 }
 
 /* Gamepads (the runtime's): the joystick on the game port, from the first
